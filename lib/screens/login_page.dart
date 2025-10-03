@@ -14,12 +14,6 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  void _loginWithGoogle() {
-    // TODO: Implement Google login logic
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Google login pressed (not implemented)')),
-    );
-  }
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
@@ -175,26 +169,6 @@ class _LoginPageState extends State<LoginPage> {
                                     'SIGN IN',
                                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                                   ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: 200,
-                          height: 40,
-                          child: OutlinedButton.icon(
-                            icon: Image.asset(
-                              'assets/google_logo.png',
-                              height: 20,
-                            ),
-                            label: const Text('Login with Google'),
-                            onPressed: _loginWithGoogle,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.black,
-                              side: const BorderSide(color: Colors.black12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
-                            ),
                           ),
                         ),
                       ],

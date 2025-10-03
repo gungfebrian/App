@@ -1,55 +1,83 @@
 // lib/screens/home_page.dart
 
 import 'package:flutter/material.dart';
-import 'login_page.dart'; // Import LoginPage for navigation
+import 'login_page.dart';
+import 'home_tab.dart';
+import 'history_tab.dart';
+import 'profile_tab.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  int _selectedIndex = 0;
+
+  static const Color blueColor = Color(0xFF1976D2);
+  static const Color blackColor = Color(0xFF000000);
+
+  static final List<Widget> _pages = <Widget>[
+    HomeTab(),
+    HistoryTab(),
+    ProfileTab(),
+  ];
+
+  void _onItemTapped(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Color primaryColor = Theme.of(context).colorScheme.primary;
+    final List<String> titles = [
+      'Home',
+      'History',
+      'Profile',
+    ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Home Dashboard'),
-        backgroundColor: primaryColor,
+        title: Text(titles[_selectedIndex]),
+        backgroundColor: blueColor,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () {
-              // Navigasi kembali ke LoginPage
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const LoginPage()),
-                (Route<dynamic> route) => false, // Menghapus semua rute sebelumnya
+                (Route<dynamic> route) => false,
               );
             },
           ),
         ],
       ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.rocket_launch, 
-              size: 100, 
-              color: primaryColor,
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'You are now logged in!',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'This is your application\'s main screen.',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ],
-        ),
+      body: _pages[_selectedIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home),
+            label: 'Home',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history),
+            label: 'History',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: 'Profile',
+          ),
+        ],
+        currentIndex: _selectedIndex,
+        selectedItemColor: blueColor,
+        unselectedItemColor: blackColor,
+        backgroundColor: Colors.white,
+        onTap: _onItemTapped,
       ),
     );
   }
