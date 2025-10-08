@@ -2,9 +2,10 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'home_page.dart';    // Import HomePage
+import 'home_page.dart'; // Import HomePage
 import 'register_page.dart'; // Import RegisterPage
-import '../widgets/input_field.dart';  // Import InputFieldWidget
+import '../widgets/input_field.dart'; // Import InputFieldWidget
+import '../services/auth_service.dart'; // Import AuthService
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -18,16 +19,17 @@ class _LoginPageState extends State<LoginPage> {
   final TextEditingController _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _isPasswordVisible = false;
-  
-  // Warna gradient dipertahankan di sini
-  final Color startGradientColor = const Color(0xFF000000); // Black
-  final Color endGradientColor = const Color(0xFF1976D2);   // Blue
 
-  void _login() {
-    // Simulate login
+  final Color startGradientColor = const Color(0xFF000000); // Black
+  final Color endGradientColor = const Color(0xFF1976D2); // Blue
+
+  final AuthService _authService = AuthService(); // Instance AuthService
+
+  void _login() async {
+    // Logika Email/Password
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email and password are required.')),
+        const SnackBar(content: Text('Email dan kata sandi wajib diisi.')),
       );
       return;
     }
@@ -36,17 +38,61 @@ class _LoginPageState extends State<LoginPage> {
       _isLoading = true;
     });
 
-    Future.delayed(const Duration(seconds: 2), () {
-      setState(() {
-        _isLoading = false;
-      });
-      // Navigasi ke Home Page setelah Login berhasil
+    String? errorMessage = await _authService.signInWithEmailPassword(
+      email: _emailController.text.trim(),
+      password: _passwordController.text.trim(),
+    );
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    if (errorMessage == null) {
+      // Login BERHASIL
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (context) => const HomePage()),
-        (Route<dynamic> route) => false, // Hapus semua rute sebelumnya
+        (Route<dynamic> route) => false,
       );
+    } else {
+      // Login GAGAL
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login Gagal: $errorMessage'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _loginWithGoogle() async {
+    // Logika Google Sign-In BARU
+    setState(() {
+      _isLoading = true;
     });
+
+    String? errorMessage = await _authService.signInWithGoogle();
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    if (errorMessage == null) {
+      // Login BERHASIL
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const HomePage()),
+        (Route<dynamic> route) => false,
+      );
+    } else {
+      // Login GAGAL
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Google Login Gagal: $errorMessage'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -70,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 80), 
+                  const SizedBox(height: 80),
                   const Text(
                     'Welcome Back',
                     style: TextStyle(
@@ -104,22 +150,24 @@ class _LoginPageState extends State<LoginPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        InputFieldWidget( // Menggunakan Widget terpisah
+                        InputFieldWidget(
                           controller: _emailController,
                           label: 'EMAIL',
                           hint: 'your.email@example.com',
                           keyboardType: TextInputType.emailAddress,
                         ),
                         const SizedBox(height: 12),
-                        InputFieldWidget( // Menggunakan Widget terpisah
+                        InputFieldWidget(
                           controller: _passwordController,
                           label: 'PASSWORD',
                           hint: '********',
                           obscureText: !_isPasswordVisible,
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
-                              color: startGradientColor, // Menggunakan warna Black
+                              _isPasswordVisible
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                              color: startGradientColor,
                             ),
                             onPressed: () {
                               setState(() {
@@ -136,20 +184,21 @@ class _LoginPageState extends State<LoginPage> {
                             child: Text(
                               'Forgot Password?',
                               style: TextStyle(
-                                color: startGradientColor, 
+                                color: startGradientColor,
                                 fontSize: 13,
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(height: 16),
+                        // Tombol Sign In (Email/Password)
                         SizedBox(
                           width: 200,
                           height: 40,
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _login,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: startGradientColor, 
+                              backgroundColor: startGradientColor,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(15),
@@ -167,8 +216,53 @@ class _LoginPageState extends State<LoginPage> {
                                   )
                                 : const Text(
                                     'SIGN IN',
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+                        // PEMBERI BATAS
+                        const Text(
+                          'OR',
+                          style: TextStyle(
+                            color: Colors.grey,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        // Tombol LOGIN DENGAN GOOGLE
+                        SizedBox(
+                          width: 250,
+                          height: 45,
+                          child: OutlinedButton.icon(
+                            icon: Image.asset(
+                              'assets/images/google_logo.png',
+                              height: 24,
+                            ),
+                            label: const Text(
+                              'Sign In with Google',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF000000), // Black
+                              ),
+                            ),
+                            onPressed: _isLoading ? null : _loginWithGoogle,
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Colors.grey,
+                                width: 0.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -195,10 +289,11 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             recognizer: TapGestureRecognizer()
                               ..onTap = () {
-                                // Navigasi ke Register Page
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (context) => const RegisterPage()),
+                                  MaterialPageRoute(
+                                    builder: (context) => const RegisterPage(),
+                                  ),
                                 );
                               },
                           ),

@@ -3,6 +3,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../widgets/input_field.dart'; // Import InputFieldWidget
+import '../services/auth_service.dart'; // Import AuthService
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -15,24 +16,29 @@ class _RegisterPageState extends State<RegisterPage> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
   bool _isLoading = false;
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
 
-  // Gradient colors should be const in build method
+  final AuthService _authService = AuthService(); // Instance AuthService
 
-  void _register() {
-    if (_emailController.text.isEmpty || _passwordController.text.isEmpty || _nameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All fields are required.')),
-      );
+  void _register() async {
+    // Ubah menjadi async
+    // 1. Validasi Input Dasar
+    if (_emailController.text.isEmpty ||
+        _passwordController.text.isEmpty ||
+        _nameController.text.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Semua kolom wajib diisi.')));
       return;
     }
     if (_passwordController.text != _confirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Passwords do not match.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Kata sandi tidak cocok.')));
       return;
     }
 
@@ -40,18 +46,36 @@ class _RegisterPageState extends State<RegisterPage> {
       _isLoading = true;
     });
 
-    Future.delayed(const Duration(seconds: 2), () {
-      setState(() {
-        _isLoading = false;
-      });
+    // 2. Panggil Layanan Firebase Register
+    String? errorMessage = await _authService.registerWithEmailPassword(
+      email: _emailController.text.trim(),
+      password: _passwordController.text.trim(),
+      name: _nameController.text.trim(),
+    );
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    // 3. Tangani Hasil
+    if (errorMessage == null) {
+      // Register BERHASIL
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registration Successful! Please sign in.'),
+          content: Text('Pendaftaran berhasil! Silakan masuk.'),
           backgroundColor: Colors.green,
         ),
       );
       Navigator.pop(context); // Kembali ke halaman login
-    });
+    } else {
+      // Register GAGAL
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Pendaftaran Gagal: $errorMessage'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
@@ -78,7 +102,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 50), 
+                  const SizedBox(height: 50),
                   const Text(
                     'Join Us',
                     style: TextStyle(
@@ -132,7 +156,9 @@ class _RegisterPageState extends State<RegisterPage> {
                           obscureText: !_isPasswordVisible,
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                              _isPasswordVisible
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
                               color: startGradientColor,
                             ),
                             onPressed: () {
@@ -150,12 +176,15 @@ class _RegisterPageState extends State<RegisterPage> {
                           obscureText: !_isConfirmPasswordVisible,
                           suffixIcon: IconButton(
                             icon: Icon(
-                              _isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                              _isConfirmPasswordVisible
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
                               color: startGradientColor,
                             ),
                             onPressed: () {
                               setState(() {
-                                _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                                _isConfirmPasswordVisible =
+                                    !_isConfirmPasswordVisible;
                               });
                             },
                           ),
@@ -167,7 +196,7 @@ class _RegisterPageState extends State<RegisterPage> {
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _register,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: startGradientColor, 
+                              backgroundColor: startGradientColor,
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(15),
@@ -185,7 +214,10 @@ class _RegisterPageState extends State<RegisterPage> {
                                   )
                                 : const Text(
                                     'SIGN UP',
-                                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                           ),
                         ),
