@@ -1,3 +1,5 @@
+// lib/widgets/input_field.dart
+
 import 'package:flutter/material.dart';
 
 class InputFieldWidget extends StatelessWidget {
@@ -20,13 +22,15 @@ class InputFieldWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: TextStyle(
-            color: Colors.grey[700],
+            color: isDark ? Colors.grey[300] : Colors.grey[700],
             fontSize: 14,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.8,
@@ -35,20 +39,30 @@ class InputFieldWidget extends StatelessWidget {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.grey[50],
+            color: isDark ? const Color(0xFF2C2C2C) : Colors.grey[50],
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300),
+            border: Border.all(
+              color: isDark ? const Color(0xFF3C3C3C) : Colors.grey.shade300,
+            ),
           ),
           child: TextField(
             controller: controller,
             keyboardType: keyboardType,
             obscureText: obscureText,
-            style: TextStyle(color: Colors.grey[800], fontSize: 16),
+            style: TextStyle(
+              color: isDark ? Colors.white : Colors.grey[800],
+              fontSize: 16,
+            ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: TextStyle(color: Colors.grey[400]),
+              hintStyle: TextStyle(
+                color: isDark ? Colors.grey[600] : Colors.grey[400],
+              ),
               border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 18,
+                vertical: 15,
+              ),
               suffixIcon: suffixIcon,
             ),
           ),

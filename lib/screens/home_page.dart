@@ -5,6 +5,7 @@ import 'login_page.dart';
 import 'home_tab.dart';
 import 'history_tab.dart';
 import 'profile_tab.dart';
+import '../services/auth_service.dart'; // Import AuthService
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -20,9 +21,9 @@ class _HomePageState extends State<HomePage> {
   static const Color blackColor = Color(0xFF000000);
 
   static final List<Widget> _pages = <Widget>[
-    HomeTab(),
-    HistoryTab(),
-    ProfileTab(),
+    const HomeTab(),
+    const HistoryTab(),
+    const ProfileTab(),
   ];
 
   void _onItemTapped(int index) {
@@ -31,13 +32,20 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  void _handleLogout() async {
+    // Panggil fungsi logout dari AuthService
+    await AuthService().signOut();
+    // Navigasi ke Login Page dan hapus semua rute sebelumnya
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginPage()),
+      (Route<dynamic> route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final List<String> titles = [
-      'Home',
-      'History',
-      'Profile',
-    ];
+    final List<String> titles = ['Home', 'History', 'Profile'];
 
     return Scaffold(
       appBar: AppBar(
@@ -47,31 +55,16 @@ class _HomePageState extends State<HomePage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () {
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginPage()),
-                (Route<dynamic> route) => false,
-              );
-            },
+            onPressed: _handleLogout, // Panggil fungsi logout
           ),
         ],
       ),
       body: _pages[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.history),
-            label: 'History',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Profile',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.history), label: 'History'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
         currentIndex: _selectedIndex,
         selectedItemColor: blueColor,
