@@ -2,10 +2,10 @@
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'home_page.dart'; // Import HomePage
-import 'register_page.dart'; // Import RegisterPage
-import '../widgets/input_field.dart'; // Import InputFieldWidget
-import '../services/auth_service.dart'; // Import AuthService
+import 'home_page.dart';
+import 'register_page.dart';
+import '../widgets/input_field.dart';
+import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,19 +17,20 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  // Controller baru untuk menangani input email di dialog Reset Password
+  final TextEditingController _resetEmailController = TextEditingController();
   bool _isLoading = false;
   bool _isPasswordVisible = false;
 
-  final Color startGradientColor = const Color(0xFF000000); // Black
-  final Color endGradientColor = const Color(0xFF1976D2); // Blue
+  final Color startGradientColor = const Color(0xFF000000);
+  final Color endGradientColor = const Color(0xFF1976D2);
 
-  final AuthService _authService = AuthService(); // Instance AuthService
+  final AuthService _authService = AuthService();
 
   void _login() async {
-    // Logika Email/Password
     if (_emailController.text.isEmpty || _passwordController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email dan kata sandi wajib diisi.')),
+        const SnackBar(content: Text('Email dan password wajib diisi.')),
       );
       return;
     }
@@ -39,8 +40,8 @@ class _LoginPageState extends State<LoginPage> {
     });
 
     String? errorMessage = await _authService.signInWithEmailPassword(
-      email: _emailController.text.trim(),
-      password: _passwordController.text.trim(),
+      email: _emailController.text,
+      password: _passwordController.text,
     );
 
     setState(() {
@@ -66,7 +67,6 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _loginWithGoogle() async {
-    // Logika Google Sign-In BARU
     setState(() {
       _isLoading = true;
     });
@@ -93,6 +93,81 @@ class _LoginPageState extends State<LoginPage> {
         ),
       );
     }
+  }
+
+  // FUNGSI BARU: Menampilkan dialog reset password
+  Future<void> _showResetPasswordDialog(BuildContext context) async {
+    // Pre-isi controller dialog dengan email yang sudah diketik di form login (jika ada)
+    _resetEmailController.text = _emailController.text;
+
+    return showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('Lupa Kata Sandi?'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Text(
+                  'Masukkan email Anda untuk menerima tautan reset kata sandi.',
+                ),
+                const SizedBox(height: 16),
+                InputFieldWidget(
+                  controller: _resetEmailController,
+                  label: 'EMAIL',
+                  hint: 'email@contoh.com',
+                  keyboardType: TextInputType.emailAddress,
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('Batal'),
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+            ),
+            ElevatedButton(
+              child: const Text('Kirim Link'),
+              onPressed: () async {
+                final email = _resetEmailController.text.trim();
+                if (email.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Email tidak boleh kosong.')),
+                  );
+                  return;
+                }
+
+                Navigator.of(dialogContext).pop(); // Tutup dialog
+
+                // Panggil layanan reset password dari AuthService
+                String? error = await _authService.resetPassword(email);
+
+                if (error == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Tautan reset telah dikirim ke $email. Silakan cek email Anda.',
+                      ),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Gagal mengirim link: $error'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -180,7 +255,9 @@ class _LoginPageState extends State<LoginPage> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {},
+                            onPressed: () => _showResetPasswordDialog(
+                              context,
+                            ), // Panggil dialog Reset Password
                             child: Text(
                               'Forgot Password?',
                               style: TextStyle(
@@ -191,7 +268,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        // Tombol Sign In (Email/Password)
                         SizedBox(
                           width: 200,
                           height: 40,
@@ -225,17 +301,9 @@ class _LoginPageState extends State<LoginPage> {
                         ),
 
                         const SizedBox(height: 20),
-                        // PEMBERI BATAS
-                        const Text(
-                          'OR',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                        const Text('OR', style: TextStyle(color: Colors.grey)),
                         const SizedBox(height: 20),
 
-                        // Tombol LOGIN DENGAN GOOGLE
                         SizedBox(
                           width: 250,
                           height: 45,
@@ -249,7 +317,7 @@ class _LoginPageState extends State<LoginPage> {
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF000000), // Black
+                                color: Color(0xFF000000),
                               ),
                             ),
                             onPressed: _isLoading ? null : _loginWithGoogle,
@@ -315,6 +383,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _resetEmailController.dispose(); // Jangan lupa dispose controller baru
     super.dispose();
   }
 }
