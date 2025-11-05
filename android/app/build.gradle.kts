@@ -14,10 +14,14 @@ android {
 
     defaultConfig {
         applicationId = "com.example.mobile"
+        // ML Kit requires minSdk 21
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        multiDexEnabled = true
+        // Package only the locales you support to reduce resources size
+        resConfigs("en")
     }
 
     compileOptions {
@@ -31,6 +35,14 @@ android {
 
     buildTypes {
         release {
+            // Enable code shrinking (R8) and resource shrinking for smaller APK/AAB
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Use default optimized proguard rules plus a local rules file (can be empty)
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = signingConfigs.getByName("debug")
         }
     }

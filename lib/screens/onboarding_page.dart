@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'home_page.dart'; // Import HomePage
+import 'home_page.dart';
 
 class OnboardingPage extends StatelessWidget {
   const OnboardingPage({super.key});
@@ -9,11 +9,12 @@ class OnboardingPage extends StatelessWidget {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('onboarding_completed', true);
 
-    // Navigasi ke HomePage dan hapus Onboarding dari stack
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const HomePage()),
-    );
+    if (context.mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const HomePage()),
+      );
+    }
   }
 
   @override
@@ -24,7 +25,7 @@ class OnboardingPage extends StatelessWidget {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [primaryBlue, Color(0xFF000000)], // Blue to Black Gradient
+            colors: [primaryBlue, Color(0xFF000000)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -35,11 +36,10 @@ class OnboardingPage extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               const SizedBox(height: 50),
-              // Judul Aplikasi
               const Column(
                 children: [
                   Text(
-                    'PULL-UP COUNTER',
+                    'T-MOVE',
                     style: TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
@@ -48,23 +48,19 @@ class OnboardingPage extends StatelessWidget {
                   ),
                   SizedBox(height: 10),
                   Text(
-                    'Lacak Pull-Up Anda dengan AI Vision.',
+                    'Track your pull-ups with AI vision.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 18, color: Colors.white70),
                   ),
                 ],
               ),
-
-              // Ilustrasi (placeholder)
               Icon(
                 Icons.fitness_center,
                 size: 150,
                 color: Colors.white.withOpacity(0.9),
               ),
-
-              // Deskripsi Singkat
               const Text(
-                'Dapatkan hitungan yang akurat dan perbaiki bentuk (form) latihan Anda secara real-time. Anda dapat menjelajah sebagai tamu, tetapi fitur penyimpanan data membutuhkan login.',
+                'Get accurate rep counting and improve your form in real time. You can browse as a guest, but saving your data requires login.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
@@ -72,8 +68,6 @@ class OnboardingPage extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
-
-              // Tombol Mulai (Skip)
               SizedBox(
                 width: double.infinity,
                 height: 55,
