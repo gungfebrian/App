@@ -190,6 +190,7 @@ class _CameraScreenState extends State<CameraScreen> {
   int _frameCount = 0;
   int _poseDetectedCount = 0;
   late final DateTime _sessionStart;
+  double? _anchorY; // menyimpan koordinat tiang/tangan
 
   // Status gerakan
   String _formFeedback = 'Detecting pose...';
@@ -393,175 +394,171 @@ class _CameraScreenState extends State<CameraScreen> {
     }
   }
 
+  // LOGIKA PULL-UP
   void _checkPullUp(Pose pose) {
+    // PENGATURAN STRICT MODE
+    // Toleransi getaran tangan (0.4 = 40% lebar bahu).
+    // Semakin KECIL angka ini, semakin tangan harus DIAM BATU.
+    const double shakeTolerance = 0.4;
+
     final PoseLandmark? leftShoulder =
         pose.landmarks[PoseLandmarkType.leftShoulder];
-    final PoseLandmark? leftElbow = pose.landmarks[PoseLandmarkType.leftElbow];
-    final PoseLandmark? leftWrist = pose.landmarks[PoseLandmarkType.leftWrist];
     final PoseLandmark? rightShoulder =
         pose.landmarks[PoseLandmarkType.rightShoulder];
+    final PoseLandmark? leftElbow = pose.landmarks[PoseLandmarkType.leftElbow];
     final PoseLandmark? rightElbow =
         pose.landmarks[PoseLandmarkType.rightElbow];
+    final PoseLandmark? leftWrist = pose.landmarks[PoseLandmarkType.leftWrist];
     final PoseLandmark? rightWrist =
         pose.landmarks[PoseLandmarkType.rightWrist];
+    final PoseLandmark? leftMouth = pose.landmarks[PoseLandmarkType.leftMouth];
+    final PoseLandmark? rightMouth =
+        pose.landmarks[PoseLandmarkType.rightMouth];
 
-    if (leftShoulder != null &&
-        leftElbow != null &&
-        leftWrist != null &&
-        rightShoulder != null &&
-        rightElbow != null &&
-        rightWrist != null) {
-      bool isProperForm = _isArmsBent(
-        leftShoulder,
-        leftElbow,
-        leftWrist,
-        rightShoulder,
-        rightElbow,
-        rightWrist,
-      );
+    if (leftShoulder == null ||
+        rightShoulder == null ||
+        leftElbow == null ||
+        rightElbow == null ||
+        leftWrist == null ||
+        rightWrist == null ||
+        leftMouth == null ||
+        rightMouth == null) {
+      return;
+    }
 
-      double quality = _calculateRepQuality(
-        leftShoulder,
-        leftElbow,
-        leftWrist,
-        rightShoulder,
-        rightElbow,
-        rightWrist,
-      );
+    // 1. Koordinat Y (Makin kecil = Makin tinggi di layar)
+    double currentWristsY = (leftWrist.y + rightWrist.y) / 2;
+    double shouldersY = (leftShoulder.y + rightShoulder.y) / 2;
+    double mouthY = (leftMouth.y + rightMouth.y) / 2;
 
-      setState(() {
-        _isProperForm = isProperForm;
-        _repQuality = quality;
+    // 2. Skala Ukuran Badan (Lebar Bahu)
+    double shoulderWidth = (leftShoulder.x - rightShoulder.x).abs();
 
-        if (!isProperForm) {
-          if (quality < 0.3) {
-            _formFeedback = "Keep your shoulders level and face forward";
-          } else if (quality < 0.6) {
-            _formFeedback = "Pull up higher, chin over the bar";
-          } else {
-            _formFeedback = "Almost there! Keep going";
-          }
+    // 3. Sudut Lengan
+    double leftAngle = _calculateAngle(leftShoulder, leftElbow, leftWrist);
+    double rightAngle = _calculateAngle(rightShoulder, rightElbow, rightWrist);
+    double avgAngle = (leftAngle + rightAngle) / 2;
+
+    // LOGIKA 1: HIGH ANCHOR GUARD (PENGAMAN POSISI)
+
+    bool isHandsAboveShoulders = currentWristsY < shouldersY;
+
+    // FASE MENENTUKAN TIANG (ANCHORING)
+    if (avgAngle > 160) {
+      // SYARAT MUTLAK: Hanya rekam Anchor jika tangan LURUS & DI ATAS BAHU
+      if (isHandsAboveShoulders) {
+        if (_anchorY == null) {
+          _anchorY = currentWristsY; // Set Tiang
         } else {
-          _formFeedback = "Great form!";
+          // Smoothing getaran
+          _anchorY = (_anchorY! * 0.8) + (currentWristsY * 0.2);
         }
 
-        if (isProperForm && !_isInUpPosition) {
-          final now = DateTime.now();
-          if (_lastRepTime == null ||
-              now.difference(_lastRepTime!) >= _minRepDuration) {
-            _isInUpPosition = true;
-            _pullUpCount++;
-            _lastRepTime = now;
-            debugPrint('💪 Pull-up counted! Total: $_pullUpCount');
+        if (mounted) {
+          setState(() {
+            _formFeedback = "Bar Locked. Start!";
+            _isProperForm = true;
+          });
+        }
+      } else {
+        // Jika tangan lurus tapi di bawah bahu (berdiri biasa) -> HAPUS ANCHOR
+        _anchorY = null;
+        if (mounted) setState(() => _formFeedback = "Hang on the bar!");
+      }
+    }
+    // LOGIKA 2: MOVEMENT VALIDATION (ANTI-WAVE)
+    else {
+      // Jika tangan menekuk tapi Anchor belum terekam (karena tangan dari bawah)
+      if (_anchorY == null) {
+        if (mounted) setState(() => _formFeedback = "Hands too low!");
+        return;
+      }
+
+      // Hitung pergeseran tangan dari Tiang
+      double handDrift = (currentWristsY - _anchorY!).abs();
+      double maxDrift = shoulderWidth * shakeTolerance;
+
+      if (handDrift > maxDrift) {
+        if (mounted) {
+          setState(() {
+            _formFeedback = "❌ HANDS MOVED! (Bad Form)";
+            _isProperForm = false;
+            _isInUpPosition = false; // Batalkan reps
+          });
+        }
+        return; // STOP.
+      }
+    }
+
+    // LOGIKA PULL UP REPS
+
+    // KONDISI NAIK: Mulut sejajar/melewati Tiang (Anchor)
+    bool isChinOverBar = mouthY <= (_anchorY ?? currentWristsY);
+
+    // KONDISI TURUN: Tangan lurus kembali
+    bool isArmsStraight = avgAngle > 160;
+
+    if (mounted) {
+      setState(() {
+        _repQuality = ((180 - avgAngle) / 100).clamp(0.0, 1.0);
+
+        if (_anchorY != null) {
+          if (isChinOverBar) {
+            // FASE NAIK
+            if (!_isInUpPosition) {
+              _isInUpPosition = true;
+              debugPrint("⬆️ UP DETECTED!");
+            }
+            _formFeedback = "HOLD! (Chin Up)";
+            _isProperForm = true;
+          } else if (isArmsStraight) {
+            // FASE TURUN (HITUNG)
+            if (_isInUpPosition) {
+              _pullUpCount++;
+              _isInUpPosition = false;
+              debugPrint("✅ REP COMPLETED!");
+            }
+            if (_formFeedback != "Bar Locked. Start!") {
+              _formFeedback = "Go Up!";
+            }
+          } else {
+            if (_isInUpPosition)
+              _formFeedback = "Go Down";
+            else
+              _formFeedback = "Pull Up";
+            _isProperForm = false;
           }
-        } else if (!isProperForm && _isInUpPosition) {
-          _isInUpPosition = false;
         }
       });
     }
   }
 
-  double _calculateRepQuality(
-    PoseLandmark leftShoulder,
-    PoseLandmark leftElbow,
-    PoseLandmark leftWrist,
-    PoseLandmark rightShoulder,
-    PoseLandmark rightElbow,
-    PoseLandmark rightWrist,
-  ) {
-    double shoulderStability =
-        1.0 -
-        (math.min((leftShoulder.y - rightShoulder.y).abs(), _maxShoulderDiff) /
-            _maxShoulderDiff);
-
-    double leftHeight = math.max(0, (leftShoulder.y - leftWrist.y));
-    double rightHeight = math.max(0, (rightShoulder.y - rightWrist.y));
-    double heightQuality = (leftHeight + rightHeight) / 2.0;
-
-    double leftAngle = _calculateAngle(leftShoulder, leftElbow, leftWrist);
-    double rightAngle = _calculateAngle(rightShoulder, rightElbow, rightWrist);
-    double angleQuality =
-        1.0 - (math.min(leftAngle, rightAngle) / _minArmAngle);
-
-    double confidenceQuality =
-        math.min(
-          math.min(leftShoulder.likelihood, rightShoulder.likelihood),
-          math.min(
-            math.min(leftElbow.likelihood, rightElbow.likelihood),
-            math.min(leftWrist.likelihood, rightWrist.likelihood),
-          ),
-        ) /
-        _minConfidence;
-
-    return (shoulderStability * 0.3 +
-            heightQuality * 0.3 +
-            angleQuality * 0.2 +
-            confidenceQuality * 0.2)
-        .clamp(0.0, 1.0);
-  }
-
-  bool _isArmsBent(
-    PoseLandmark leftShoulder,
-    PoseLandmark leftElbow,
-    PoseLandmark leftWrist,
-    PoseLandmark rightShoulder,
-    PoseLandmark rightElbow,
-    PoseLandmark rightWrist,
-  ) {
-    double leftAngle = _calculateAngle(leftShoulder, leftElbow, leftWrist);
-    double rightAngle = _calculateAngle(rightShoulder, rightElbow, rightWrist);
-
-    double leftWristY = leftWrist.y;
-    double rightWristY = rightWrist.y;
-    double leftShoulderY = leftShoulder.y;
-    double rightShoulderY = rightShoulder.y;
-
-    bool properArmAngles = leftAngle < 60 && rightAngle < 60;
-    bool properHeight =
-        (leftWristY <= leftShoulderY && rightWristY <= rightShoulderY);
-    bool stablePosition = (leftShoulderY - rightShoulderY).abs() < 0.1;
-    bool highConfidence =
-        leftShoulder.likelihood > 0.7 &&
-        rightShoulder.likelihood > 0.7 &&
-        leftElbow.likelihood > 0.7 &&
-        rightElbow.likelihood > 0.7 &&
-        leftWrist.likelihood > 0.7 &&
-        rightWrist.likelihood > 0.7;
-
-    return properArmAngles && properHeight && stablePosition && highConfidence;
-  }
-
+  // Fungsi matematika untuk menghitung sudut
   double _calculateAngle(
-    PoseLandmark shoulder,
-    PoseLandmark elbow,
-    PoseLandmark wrist,
+    PoseLandmark first,
+    PoseLandmark mid,
+    PoseLandmark last,
   ) {
-    double dx1 = shoulder.x - elbow.x;
-    double dy1 = shoulder.y - elbow.y;
-    double dx2 = wrist.x - elbow.x;
-    double dy2 = wrist.y - elbow.y;
-
-    double angle =
-        (180 / math.pi) *
-        math.acos(
-          (dx1 * dx2 + dy1 * dy2) /
-              (math.sqrt((dx1 * dx1 + dy1 * dy1) * (dx2 * dx2 + dy2 * dy2))),
-        );
-
-    return angle;
-  }
-
-  Color _getQualityColor(double quality) {
-    if (quality < 0.3) {
-      return Colors.red;
-    } else if (quality < 0.6) {
-      return Colors.orange;
-    } else if (quality < 0.8) {
-      return Colors.yellow;
-    } else {
-      return Colors.green;
+    double result =
+        math.atan2(last.y - mid.y, last.x - mid.x) -
+        math.atan2(first.y - mid.y, first.x - mid.x);
+    result = result * 180 / math.pi;
+    result = result.abs();
+    if (result > 180) {
+      result = 360.0 - result;
     }
+    return result;
   }
+
+  // Fungsi visual warna bar (Opsional, simpan saja)
+  Color _getQualityColor(double quality) {
+    if (quality < 0.3) return Colors.red;
+    if (quality < 0.6) return Colors.orange;
+    if (quality < 0.8) return Colors.yellow;
+    return Colors.green;
+  }
+
+  // --- KODE BARU SELESAI ---
 
   @override
   Widget build(BuildContext context) {
